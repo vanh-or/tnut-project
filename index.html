@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pháo Hoa</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background: linear-gradient(to bottom, #0a0e27 0%, #1a1a2e 50%, #16213e 100%);
+      overflow: hidden;
+      height: 100vh;
+    }
+
+    canvas {
+      display: block;
+    }
+
+    .title {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-family: 'Arial', sans-serif;
+      font-size: 48px;
+      font-weight: bold;
+      color: rgba(255, 255, 255, 0.9);
+      text-shadow: 0 0 20px rgba(255, 255, 255, 0.8),
+                   0 0 40px rgba(255, 255, 255, 0.6);
+      animation: fadeInOut 8s ease-in-out infinite;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    @keyframes fadeInOut {
+      0%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+      50% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="fireworks"></canvas>
+  <div class="title">🎆 Chúc Mừng 🎆</div>
+
+  <script>
+    const canvas = document.getElementById('fireworks');
+    const ctx = canvas.getContext('2d');
+    
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    window.addEventListener('resize', () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    });
+
+    class Particle {
+      constructor(x, y, color) {
+        this.x = x;
+        this.y = y;
+        this.color = color;
+        this.velocity = {
+          x: (Math.random() - 0.5) * 8,
+          y: (Math.random() - 0.5) * 8
+        };
+        this.alpha = 1;
+        this.decay = Math.random() * 0.015 + 0.015;
+        this.gravity = 0.05;
+        this.size = Math.random() * 3 + 2;
+      }
+
+      update() {
+        this.velocity.y += this.gravity;
+        this.x += this.velocity.x;
+        this.y += this.velocity.y;
+        this.alpha -= this.decay;
+      }
+
+      draw() {
+        ctx.save();
+        ctx.globalAlpha = this.alpha;
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        ctx.fill();
+        
+        // Hiệu ứng phát sáng
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = this.color;
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    class Rocket {
+      constructor(x, targetY) {
+        this.x = x;
+        this.y = canvas.height;
+        this.targetY = targetY;
+        this.velocity = {
+          x: (Math.random() - 0.5) * 2,
+          y: -8
+        };
+        this.trail = [];
+        this.exploded = false;
+      }
+
+      update() {
+        if (!this.exploded) {
+          this.y += this.velocity.y;
+          this.x += this.velocity.x;
+          
+          this.trail.push({ x: this.x, y: this.y, alpha: 1 });
+          
+          if (this.trail.length > 10) {
+            this.trail.shift();
+          }
+
+          if (this.y <= this.targetY) {
+            this.exploded = true;
+            return true;
+          }
+        }
+        return false;
+      }
+
+      draw() {
+        if (!this.exploded) {
+          // Vẽ vệt sáng
+          this.trail.forEach((point, index) => {
+            ctx.save();
+            ctx.globalAlpha = (index / this.trail.length) * 0.8;
+            ctx.fillStyle = '#fff';
+            ctx.beginPath();
+            ctx.arc(point.x, point.y, 2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          });
+
+          // Vẽ rocket
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.arc(this.x, this.y, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    class Firework {
+      constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.particles = [];
+        this.color = `hsl(${Math.random() * 360}, 100%, 60%)`;
+        
+        const particleCount = Math.random() * 50 + 100;
+        for (let i = 0; i < particleCount; i++) {
+          this.particles.push(new Particle(x, y, this.color));
+        }
+      }
+
+      update() {
+        this.particles.forEach(particle => particle.update());
+        this.particles = this.particles.filter(particle => particle.alpha > 0);
+      }
+
+      draw() {
+        this.particles.forEach(particle => particle.draw());
+      }
+    }
+
+    let rockets = [];
+    let fireworks = [];
+
+    function createRocket() {
+      const x = Math.random() * canvas.width;
+      const targetY = Math.random() * canvas.height * 0.4 + canvas.height * 0.1;
+      rockets.push(new Rocket(x, targetY));
+    }
+
+    function animate() {
+      ctx.fillStyle = 'rgba(10, 14, 39, 0.1)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Cập nhật và vẽ rockets
+      rockets.forEach((rocket, index) => {
+        const shouldExplode = rocket.update();
+        rocket.draw();
+        
+        if (shouldExplode) {
+          fireworks.push(new Firework(rocket.x, rocket.y));
+          rockets.splice(index, 1);
+        }
+      });
+
+      // Cập nhật và vẽ pháo hoa
+      fireworks.forEach((firework, index) => {
+        firework.update();
+        firework.draw();
+        
+        if (firework.particles.length === 0) {
+          fireworks.splice(index, 1);
+        }
+      });
+
+      requestAnimationFrame(animate);
+    }
+
+    // Tạo pháo hoa tự động
+    setInterval(() => {
+      createRocket();
+    }, 800);
+
+    // Click để tạo pháo hoa
+    canvas.addEventListener('click', (e) => {
+      fireworks.push(new Firework(e.clientX, e.clientY));
+    });
+
+    animate();
+  </script>
+</body>
+</html>
